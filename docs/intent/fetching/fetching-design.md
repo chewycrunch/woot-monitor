@@ -37,7 +37,11 @@ Proxies are expressed differently on the two paths. The direct path builds a cli
 
 ## Browser identity
 
-Requests present a consistent browser identity: a `User-Agent`, matching client-hint headers, and the fetch-metadata headers a real navigation would carry. The version named in the user agent and the version named in the client hints travel as a set — a mismatch between them is itself a fingerprint.
+Requests present a consistent browser identity: the TLS profile the sidecar performs the handshake with, a `User-Agent`, matching client-hint headers, and the fetch-metadata headers a real navigation would carry. The browser version named by the TLS profile, the user agent, and the client hints travel as a set — a mismatch between any two of them is itself a fingerprint. The client hints' brand list carries the placeholder brand and order that real Chrome derives from its major version, so it changes with every version bump rather than only the numbers in it.
+
+The profile is named by an identifier the sidecar looks up in its own profile table, and an identifier it does not recognise is not an error: the sidecar substitutes its default profile and proceeds. A typo or a retired profile therefore presents a different browser's handshake under this identity, with nothing in the response to show it. The identifier must be one the pinned sidecar version defines, and a sidecar upgrade is the moment to recheck it.
+
+The identity tracks the newest Chrome profile the pinned sidecar offers, since a browser version long out of date is a weaker disguise than a current one. The non-PSK variant is used: each request opens a fresh sidecar session, so there is no earlier session to resume.
 
 ## Page extraction
 
@@ -69,6 +73,8 @@ This is the segment's quietest failure, and deliberately so: an offer notified w
 | Enrichment with no channels configured | Skipped | Always enrich, for uniformity | Nothing consumes the result, and the requests are the most expensive the system makes. |
 | Page fetch failure | Log and continue with absent values | Retry; fail the offer | The offer is still worth notifying; verification is an enrichment, not a precondition. |
 | Failure kinds | Not distinguished — every absence routes the offer to unverified | Treat a non-success response as an error; check for the surrounding page marker to separate a legitimately absent value from an unrecognised page; alarm on a collapsing success rate | The outcome is the same whichever kind occurred, and absence is common enough at baseline that separating the kinds buys diagnosis rather than behaviour. |
+| Browser version | Newest Chrome profile the pinned sidecar defines, non-PSK | The sidecar's default profile; an older pinned version; the PSK variant | The default moves with sidecar upgrades, so headers pinned to it drift silently. An old version is a weaker disguise. PSK profiles model a resumed session, which a fresh sidecar session never is. |
+| Unknown profile identifier | Prevented by naming only profiles the pinned sidecar defines | Detect the substitution at runtime | The sidecar reports nothing when it substitutes, so there is no runtime signal to detect. |
 | Proxy cursor | Advances on issue, not on success | Advance only on success; retire failing proxies | Keeps rotation uniform and stateless; a failing proxy costs the requests that draw it rather than being detected. |
 
 ## Open Questions & Future Decisions
@@ -83,6 +89,8 @@ This is the segment's quietest failure, and deliberately so: an offer notified w
 1. A sidecar outage is visible only as a routing shift, since a failed enrichment is indistinguishable from a product that has none.
 2. The proxy list is read once at startup; changing it requires a restart.
 3. Extraction patterns are pinned to Woot's current page structure. A change to it presents as every offer becoming unverified, not as an error.
+4. Nothing checks the profile identifier against the sidecar's table when the sidecar version is bumped; the check is manual.
+5. Request headers are sent through an unordered map, so their order on the wire is not a real browser's.
 
 ## References
 

@@ -22,11 +22,18 @@ const GRAPHQL_URL: &str = "https://d24qg5zsx8xdc4.cloudfront.net/graphql";
 /// woot.com's HTML for the `da2-` value.
 pub const DEFAULT_GRAPHQL_API_KEY: &str = "da2-gdf6f2cxpnb3xikqgzzhfhovem";
 
-/// Browser identity presented to Woot. The three values travel together for
-/// all requests.
-const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36";
-const SEC_CH_UA: &str = r#""Google Chrome";v="137", "Chromium";v="137", "Not/A)Brand";v="24""#;
+// @spec FETCHING-016, FETCHING-019
+/// Browser identity presented to Woot. These values travel together for all
+/// requests, and the TLS profile must name the same Chrome version. The brand
+/// list's placeholder and order change with every Chrome version.
+const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36";
+const SEC_CH_UA: &str = r#""Chromium";v="154", "Google Chrome";v="154", "Not A(Brand";v="99""#;
 const SEC_CH_UA_PLATFORM: &str = "\"Windows\"";
+
+// @spec FETCHING-016, FETCHING-018
+/// Sidecar handshake profile. An unknown name silently falls back to the
+/// sidecar's default, so it must be one the pinned sidecar version defines.
+pub const TLS_PROFILE: &str = "chrome_154";
 
 /// Offers requested per page.
 const PAGE_SIZE: u16 = 200;
@@ -467,6 +474,115 @@ mod tests {
             MAX_SEARCH_DEPTH - PAGE_SIZE
         );
         assert_eq!((u16::from(last_page) + 1) * PAGE_SIZE, MAX_SEARCH_DEPTH);
+    }
+
+    /// Chrome profiles tls-client v1.18.1 defines. Refresh on a sidecar bump.
+    const SIDECAR_CHROME_PROFILES: &[&str] = &[
+        "chrome_103",
+        "chrome_104",
+        "chrome_105",
+        "chrome_106",
+        "chrome_107",
+        "chrome_108",
+        "chrome_109",
+        "chrome_110",
+        "chrome_111",
+        "chrome_112",
+        "chrome_116_PSK",
+        "chrome_117",
+        "chrome_120",
+        "chrome_124",
+        "chrome_130_PSK",
+        "chrome_131",
+        "chrome_131_PSK",
+        "chrome_133",
+        "chrome_133_PSK",
+        "chrome_144",
+        "chrome_144_PSK",
+        "chrome_146",
+        "chrome_146_PSK",
+        "chrome_150",
+        "chrome_150_PSK",
+        "chrome_152",
+        "chrome_152_PSK",
+        "chrome_154",
+        "chrome_154_PSK",
+    ];
+
+    fn major(pattern: &str, text: &str) -> u32 {
+        regex::Regex::new(pattern).unwrap().captures(text).unwrap()[1]
+            .parse()
+            .unwrap()
+    }
+
+    /// The `sec-ch-ua` brand list Chrome generates for `version`: a greased
+    /// placeholder brand, and an order, both seeded by the major version.
+    fn chrome_brand_list(version: u32) -> String {
+        const CHARS: [&str; 11] = [" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_"];
+        const VERSIONS: [&str; 3] = ["8", "99", "24"];
+        const ORDERS: [[usize; 3]; 6] = [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ];
+        let seed = version as usize;
+        let order = ORDERS[seed % 6];
+
+        let mut brands = [String::new(), String::new(), String::new()];
+        brands[order[0]] = format!(
+            r#""Not{}A{}Brand";v="{}""#,
+            CHARS[seed % 11],
+            CHARS[(seed + 1) % 11],
+            VERSIONS[seed % 3]
+        );
+        brands[order[1]] = format!(r#""Chromium";v="{version}""#);
+        brands[order[2]] = format!(r#""Google Chrome";v="{version}""#);
+        brands.join(", ")
+    }
+
+    /// Anchors the derivation to headers real Chrome sent.
+    #[test]
+    fn derives_the_brand_lists_real_chrome_sends() {
+        assert_eq!(
+            chrome_brand_list(120),
+            r#""Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120""#
+        );
+        assert_eq!(
+            chrome_brand_list(124),
+            r#""Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99""#
+        );
+    }
+
+    // @spec FETCHING-016
+    /// A handshake from one Chrome under headers from another is a fingerprint.
+    #[test]
+    fn the_tls_profile_and_headers_name_one_chrome_version() {
+        let profile = major(r"^chrome_(\d+)$", TLS_PROFILE);
+        assert_eq!(major(r"Chrome/(\d+)\.", USER_AGENT), profile);
+        assert_eq!(major(r#""Chromium";v="(\d+)""#, SEC_CH_UA), profile);
+        assert_eq!(major(r#""Google Chrome";v="(\d+)""#, SEC_CH_UA), profile);
+    }
+
+    // @spec FETCHING-018
+    /// The sidecar swaps an unknown profile for its default without saying so.
+    #[test]
+    fn names_a_profile_the_pinned_sidecar_defines() {
+        assert!(
+            SIDECAR_CHROME_PROFILES.contains(&TLS_PROFILE),
+            "{TLS_PROFILE} is not a tls-client v1.18.1 profile"
+        );
+    }
+
+    // @spec FETCHING-019
+    #[test]
+    fn sends_the_brand_list_chrome_derives_for_its_version() {
+        assert_eq!(
+            SEC_CH_UA,
+            chrome_brand_list(major(r"Chrome/(\d+)\.", USER_AGENT))
+        );
     }
 
     // @spec DETECTION-006

@@ -58,18 +58,20 @@ impl TlsClient {
     }
 
     // @spec FETCHING-011, FETCHING-013, FETCHING-014, FETCHING-017
-    /// Forwards a GET through the sidecar and returns the decoded envelope.
+    /// Forwards a GET through the sidecar, handshaking as `profile`, and
+    /// returns the decoded envelope.
     ///
     /// Each forward opens a session on the sidecar, so the session is freed
     /// before returning.
     pub async fn forward(
         &self,
         url: &str,
+        profile: &str,
         headers: HashMap<String, String>,
         proxy_url: String,
     ) -> Result<TlsApiResponse, Box<dyn std::error::Error>> {
         let payload = json!({
-            "tlsClientIdentifier": "chrome_137",
+            "tlsClientIdentifier": profile,
             "requestUrl": url,
             "requestMethod": "GET",
             "requestHeaders": headers,
