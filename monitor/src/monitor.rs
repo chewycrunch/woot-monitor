@@ -195,7 +195,12 @@ impl Monitor {
 
         let response = self
             .tls_client
-            .forward(url, WootApi::page_headers(), proxy_url)
+            .forward(
+                url,
+                woot_api::TLS_PROFILE,
+                WootApi::page_headers(),
+                proxy_url,
+            )
             .await?;
 
         Ok((

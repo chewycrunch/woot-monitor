@@ -1,12 +1,12 @@
 # Specs without tests
 
-29 of the 88 implemented specs are verified by a test. The other 59 are cited only by the code that realizes them.
+32 of the 90 implemented specs are verified by a test. The other 58 are cited only by the code that realizes them.
 
 | Segment | Implemented | Tested | Untested |
 |---|---|---|---|
 | detection | 31 | 10 | 21 |
 | routing | 22 | 9 | 13 |
-| fetching | 19 | 5 | 14 |
+| fetching | 21 | 8 | 13 |
 | config | 16 | 5 | 11 |
 
 This is a snapshot. To recheck, compare the `**ID**` entries in each `docs/intent/*/‌*-specs.md` against the `// @spec` annotations sitting above `#[test]` functions in `monitor/src`.
@@ -23,9 +23,6 @@ Reachable from a test today; they lack tests, not testability.
 
 **Proxy list handling** — `FETCHING-001`, `FETCHING-002`, `FETCHING-003`, `FETCHING-005`
 Parsing entries from a file, skipping malformed lines, tolerating an absent file, rotating round-robin. A temporary file and a handful of assertions.
-
-**Browser identity** — `FETCHING-016`
-The header sets are built by functions returning maps. The assertion is that the user-agent and the client-hint headers name the same browser version.
 
 **Novelty and the high-water mark** — `DETECTION-030`, `DETECTION-032`, `DETECTION-033`, `DETECTION-040`, `DETECTION-041`
 Recording an offer, never removing one, ignoring changes to a recorded offer, advancing the mark only forwards.

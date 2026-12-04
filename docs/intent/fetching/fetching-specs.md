@@ -18,7 +18,9 @@
 - [x] **FETCHING-014**: When requesting through the sidecar, the system shall present the configured sidecar auth key.
 - [x] **FETCHING-015**: The system shall express a proxy to the sidecar as a URL carrying any credentials between the scheme and the host, with the scheme appearing exactly once.
 - [x] **FETCHING-017**: When a request through the sidecar completes, the system shall release the session the sidecar opened for it.
-- [x] **FETCHING-016**: The system shall present a browser identity whose user-agent and client-hint headers name the same browser version.
+- [x] **FETCHING-016**: The system shall present a browser identity whose sidecar TLS profile, user-agent header, and client-hint headers name the same browser version.
+- [x] **FETCHING-018**: When requesting through the sidecar, the system shall name a TLS profile that the pinned sidecar version defines.
+- [x] **FETCHING-019**: The system shall present its client-hint brand list with the placeholder brand, placeholder version, and brand order that Chrome derives from the browser version the identity names.
 
 ## Page extraction
 
