@@ -1,11 +1,11 @@
 # Specs without tests
 
-32 of the 90 implemented specs are verified by a test. The other 58 are cited only by the code that realizes them.
+35 of the 92 implemented specs are verified by a test. The other 57 are cited only by the code that realizes them.
 
 | Segment | Implemented | Tested | Untested |
 |---|---|---|---|
 | detection | 31 | 10 | 21 |
-| routing | 22 | 9 | 13 |
+| routing | 24 | 12 | 12 |
 | fetching | 21 | 8 | 13 |
 | config | 16 | 5 | 11 |
 
@@ -34,7 +34,7 @@ Webhook entries coming only from the file, an empty list being accepted, omitted
 
 Each needs a way to supply an input or observe an output currently reached only through the network.
 
-**The routing decision** — `ROUTING-001`, `ROUTING-010`–`ROUTING-013`, `ROUTING-020`–`ROUTING-022`, `ROUTING-026`, `ROUTING-030`–`ROUTING-033`
+**The routing decision** — `ROUTING-001`, `ROUTING-010`–`ROUTING-013`, `ROUTING-020`–`ROUTING-022`, `ROUTING-026`, `ROUTING-030`, `ROUTING-032`, `ROUTING-033`
 Deciding which channels an offer reaches and delivering to them happen in one function, so the decision cannot be exercised without sending. Separating *which endpoints match* from *sending to them* makes the first half a pure function over an offer and a configuration, leaving only delivery needing a fake.
 
 The largest and most valuable group: the whole of routing's decision logic, entirely unverified.

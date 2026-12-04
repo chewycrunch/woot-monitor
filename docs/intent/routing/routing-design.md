@@ -45,7 +45,13 @@ ASINs match exactly, case-insensitively, against the identity scraped from the o
 
 ## Delivery
 
-Channels are delivered independently. A failure on one does not prevent or alter delivery to another, is logged, and is not retried — the offer is not re-offered by a later poll, so a dropped notification is lost rather than duplicated.
+Channels are delivered independently. A failure on one does not prevent or alter delivery to another, is reported, and is not retried — the offer is not re-offered by a later poll, so a dropped notification is lost rather than duplicated.
+
+Each delivery is bounded by a timeout, and one that has not completed within it counts as failed. Delivery runs inside the poll, one endpoint at a time, so a single endpoint that never answers would otherwise stall detection itself: every later channel, every later offer, and every later poll.
+
+Delivery is unpaced: each send follows the previous one as soon as it completes, spaced only by the offer-page read that precedes each offer. Discord enforces its rate limits by rejecting a request at once with a retry interval, not by slowing it, so a rate-limited delivery fails immediately and is dropped like any other failure. During a large batch of new offers — Woot lists in batches of hundreds, most reaching a single tier channel — deliveries succeed until a limit is reached, fail until its window resets, then succeed again. The channel shows the gaps; the failure reports account for them.
+
+A failure report names the webhook entry, the channel, and the error — including the response status where there is one, so a rate limit is distinguishable from a rejected or deleted webhook. It never includes the endpoint itself. A Discord webhook URL carries its own credential, and anyone holding it can post to the channel; logs travel to places the configuration file does not.
 
 Endpoints are addressed as configured, not deduplicated. The same endpoint declared by two entries receives one notification per entry; whether that is wanted is the operator's call.
 
@@ -70,6 +76,8 @@ The search detection issues already excludes sold-out offers, so routing rarely 
 | Empty keywords | Discarded at registration | Allowed to match everything; rejected as a config error | A keyword reducing to nothing is a typo, not an intent to match all offers; discarding is quieter than failing to start. |
 | Sold-out offers reaching routing | Recorded, not notified | Notified; not recorded; no check, trusting the search's exclusion | Recording prevents re-notification later; notifying about something unavailable is noise. The check costs nothing and holds if the search's exclusion and an offer's sold-out flag ever disagree. |
 | Delivery failures | Logged and dropped, per channel | Retried; queued; abort remaining channels | Nothing can be done about a rejected webhook, and stalling or aborting would cost the channels that would have succeeded. |
+| Delivery timeout | Bounded, ten seconds | Unbounded; configurable per endpoint | Delivery runs inside the poll, so an endpoint that never answers stalls detection. Ten seconds matches the monitor's other outbound requests and is far beyond a healthy Discord response. |
+| Failure report contents | Entry name, channel, and error with status | The endpoint URL | A webhook URL is a credential; the entry name identifies the endpoint without exposing it. |
 | Duplicate endpoints | Sent once per declaring entry | Deduplicated across entries | Which entries feed an endpoint is the operator's arrangement to make. |
 | Channel with no endpoint | Silently inert | Warn; reject as a config error | Omitting an endpoint is the means of disabling a channel, so it is ordinary rather than exceptional. |
 
@@ -81,7 +89,7 @@ The search detection issues already excludes sold-out offers, so routing rarely 
 
 ### Deferred
 1. A scraping outage routes all traffic to `unverified` with no distinct signal. Whether that warrants its own alert is unsettled.
-2. Delivery failures are dropped silently. Discord rate limits during a large batch of new offers are the likely cause and are not currently visible.
+2. Rate-limited deliveries are dropped rather than retried, so a large batch loses notifications. Discord's limits are advertised per response rather than fixed; a per-channel limit on the order of tens of messages a minute is the one a batch is likely to reach. Retrying means waiting out the interval Discord returns. Done inside the poll, that wait delays detection and the liveness signal for as long as the batch takes to drain; avoiding that means moving delivery off the poll onto its own queue. Which to take is unsettled until failure reports show how often limits are actually hit.
 3. An entry configuring keywords but no watchlist endpoint is inert with no signal. A startup warning would make the dead configuration visible.
 4. The review-count minimum is a single global threshold, not per-webhook.
 
