@@ -25,9 +25,11 @@
 ## Delivery
 
 - [x] **ROUTING-030**: The system shall deliver to each matched endpoint independently.
-- [x] **ROUTING-031**: If delivery to an endpoint fails, then the system shall report the failure, leave delivery to every other matched endpoint unaffected, and not retry.
+- [x] **ROUTING-031**: If delivery to an endpoint fails, then the system shall report the webhook entry's name, the channel, and the error including any response status, leave delivery to every other matched endpoint unaffected, and not retry.
 - [x] **ROUTING-032**: Where two webhook entries declare the same endpoint, the system shall deliver once for each entry rather than deduplicating.
 - [x] **ROUTING-033**: Where a webhook entry omits an endpoint, the system shall deliver nothing for that channel and treat the entry's other channels normally.
+- [x] **ROUTING-034**: The system shall not include a webhook endpoint's URL in a delivery failure report.
+- [x] **ROUTING-035**: If delivery to an endpoint has not completed within ten seconds, then the system shall abandon it and treat it as a failed delivery.
 
 ## Notification content
 

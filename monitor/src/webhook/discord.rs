@@ -5,6 +5,7 @@
 //! empty, so a partially filled embed serialises to exactly the keys it set.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use reqwest::Client;
 use serde::Serialize;
@@ -79,19 +80,43 @@ pub struct DiscordEmbedFooter {
     pub icon_url: Option<String>,
 }
 
+/// Longest a delivery may take before it counts as failed. Delivery runs
+/// inside the poll, so an endpoint that never answers would stall detection.
+pub const DELIVERY_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// One Discord webhook endpoint.
 pub struct DiscordWebhook {
     pub url: String,
     pub proxy_manager: Arc<ProxyManager>,
+    timeout: Duration,
 }
 
 impl DiscordWebhook {
     pub fn new(proxy_manager: Arc<ProxyManager>, url: String) -> Self {
-        Self { proxy_manager, url }
+        Self {
+            proxy_manager,
+            url,
+            timeout: DELIVERY_TIMEOUT,
+        }
     }
 
-    // @spec ROUTING-031
+    /// Shortens the timeout so a test need not wait out the real one.
+    #[cfg(test)]
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    // @spec ROUTING-034, ROUTING-035
+    /// Delivers `payload`, giving up after the delivery timeout. The error is
+    /// stripped of the URL, which carries the webhook's token.
     pub async fn send(&self, payload: WebhookPayload) -> Result<(), reqwest::Error> {
+        self.post(payload)
+            .await
+            .map_err(reqwest::Error::without_url)
+    }
+
+    async fn post(&self, payload: WebhookPayload) -> Result<(), reqwest::Error> {
         let WebhookPayload::Discord(discord) = payload;
 
         let json_body = to_value(discord).unwrap();
@@ -107,6 +132,7 @@ impl DiscordWebhook {
 
         client
             .post(&self.url)
+            .timeout(self.timeout)
             .json(&json_body)
             .send()
             .await?
